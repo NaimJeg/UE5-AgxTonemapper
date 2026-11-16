@@ -109,6 +109,8 @@ class FTonemapperSwithcerModule final : public IModuleInterface
 public:
 	virtual void StartupModule() override
 	{
+		CVarTonemapperSwithcerMode->Set(1, ECVF_SetByConstructor);
+
 		const auto Plugin = IPluginManager::Get().FindPlugin(TEXT("TonemapperSwithcer"));
 		AddShaderSourceDirectoryMapping(TEXT("/Plugin/TonemapperSwithcer"), FPaths::Combine(Plugin->GetBaseDir(), TEXT("Shaders")));
 		// Shader mapping must happen at PostConfigInit; view extensions need GEngine.

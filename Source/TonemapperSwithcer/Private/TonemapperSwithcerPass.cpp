@@ -39,17 +39,6 @@ static bool TSSupportsFilmGrain(EShaderPlatform Platform)
 
 namespace
 {
-static const auto& CVarTonemapperSharpen = *IConsoleManager::Get().FindTConsoleVariableDataFloat(TEXT("r.Tonemapper.Sharpen"));
-
-
-
-static const auto& CVarFilmGrainSequenceLength = *IConsoleManager::Get().FindTConsoleVariableDataInt(TEXT("r.FilmGrain.SequenceLength"));
-
-static const auto& CVarFilmGrainCacheTextureConstants = *IConsoleManager::Get().FindTConsoleVariableDataInt(TEXT("r.FilmGrain.CacheTextureConstants"));
-
-static const auto& CVarBackbufferQuantizationDitheringOverride = *IConsoleManager::Get().FindTConsoleVariableDataInt(TEXT("r.BackbufferQuantizationDitheringOverride"));
-
-
 const int32 GTonemapComputeTileSizeX = 8;
 const int32 GTonemapComputeTileSizeY = 8;
 
@@ -102,7 +91,9 @@ bool ShouldCompileCommonPermutation(const FGlobalShaderPermutationParameters& Pa
 
 static float GetSharpenSetting(const FPostProcessSettings& Settings)
 {
-	float CVarSharpen = CVarTonemapperSharpen.GetValueOnRenderThread();
+	// Renderer CVars must be registered before lookup (especially in monolithic builds).
+	static const auto* CVarTonemapperSharpen = IConsoleManager::Get().FindTConsoleVariableDataFloat(TEXT("r.Tonemapper.Sharpen"));
+	float CVarSharpen = CVarTonemapperSharpen->GetValueOnRenderThread();
 	float Sharpen = CVarSharpen >= 0.0 ? CVarSharpen : Settings.Sharpen;
 	return FMath::Clamp(Sharpen, 0.0f, 10.0f);
 }
@@ -537,6 +528,10 @@ static bool ShouldOverrideOutputLoadActionToClear(const FScreenPassRenderTarget&
 
 FScreenPassTexture AddTonemapperSwithcerPass(FRDGBuilder& GraphBuilder, const FViewInfo& View, const FTSInputs& Inputs)
 {
+	static const auto* CVarFilmGrainSequenceLength = IConsoleManager::Get().FindTConsoleVariableDataInt(TEXT("r.FilmGrain.SequenceLength"));
+	static const auto* CVarFilmGrainCacheTextureConstants = IConsoleManager::Get().FindTConsoleVariableDataInt(TEXT("r.FilmGrain.CacheTextureConstants"));
+	static const auto* CVarBackbufferQuantizationDitheringOverride = IConsoleManager::Get().FindTConsoleVariableDataInt(TEXT("r.BackbufferQuantizationDitheringOverride"));
+
 	if (!Inputs.bGammaOnly)
 	{
 		check(Inputs.ColorGradingTexture);
@@ -695,7 +690,7 @@ FScreenPassTexture AddTonemapperSwithcerPass(FRDGBuilder& GraphBuilder, const FV
 		FRDGTextureRef FilmGrainTexture = RegisterExternalTexture(GraphBuilder, FilmGrainTextureRHI, TEXT("FilmGrain.OriginalTexture"));
 
 		FRDGBufferRef FilmGrainConstantsBuffer;
-		if (View.ViewState && View.ViewState->FilmGrainCache.TextureRHI == FilmGrainTextureRHI && CVarFilmGrainCacheTextureConstants.GetValueOnRenderThread() != 0)
+		if (View.ViewState && View.ViewState->FilmGrainCache.TextureRHI == FilmGrainTextureRHI && CVarFilmGrainCacheTextureConstants->GetValueOnRenderThread() != 0)
 		{
 			FilmGrainConstantsBuffer = GraphBuilder.RegisterExternalBuffer(View.ViewState->FilmGrainCache.ConstantsBuffer, TEXT("FilmGrain.TextureConstants"));
 		}
@@ -722,7 +717,7 @@ FScreenPassTexture AddTonemapperSwithcerPass(FRDGBuilder& GraphBuilder, const FV
 		CommonParameters.FilmGrain.FilmGrainSampler = TStaticSamplerState<SF_Bilinear, AM_Wrap, AM_Wrap>::GetRHI();
 
 		// Grain should be temporally stable when accumulating multiple samples per output frame, so we use OutputFrameIndex instead of FrameIndex.
-		const int32 RandomSequenceLength = FMath::Max(1, CVarFilmGrainSequenceLength.GetValueOnRenderThread());
+		const int32 RandomSequenceLength = FMath::Max(1, CVarFilmGrainSequenceLength->GetValueOnRenderThread());
 		const int32 RandomSequenceIndex = (View.ViewState ? View.ViewState->GetOutputFrameIndex() : 0) % RandomSequenceLength;
 
 		FVector2f RandomGrainTextureUVOffset;
@@ -843,7 +838,7 @@ FScreenPassTexture AddTonemapperSwithcerPass(FRDGBuilder& GraphBuilder, const FV
 
 	{
 		const bool bSupportsBackbufferQuantizationDithering = EDisplayOutputFormat(CommonParameters.OutputDevice.OutputDevice) != EDisplayOutputFormat::HDR_LinearNoToneCurve && EDisplayOutputFormat(CommonParameters.OutputDevice.OutputDevice) != EDisplayOutputFormat::HDR_LinearWithToneCurve;
-		const int32 BitdepthOverride = CVarBackbufferQuantizationDitheringOverride.GetValueOnRenderThread();
+		const int32 BitdepthOverride = CVarBackbufferQuantizationDitheringOverride->GetValueOnRenderThread();
 
 		if (!bSupportsBackbufferQuantizationDithering)
 		{

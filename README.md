@@ -1,10 +1,10 @@
-# TonemapperSwithcer — UE 5.8.3
+# TonemapperSwithcer — UE 5.8.4
 
 不修改引擎源码或覆盖引擎 Shader 的桌面 SDR Tonemapper 插件。插件名按项目约定保留 `Swithcer` 拼写。
 
 ## 使用
 
-放在 `Engine/Plugins/Runtime/TonemapperSwithcer`，编译后重启编辑器。插件默认启用，但默认使用原生 Tonemapper。
+放在 `Engine/Plugins/Runtime/TonemapperSwithcer`，编译后重启编辑器。插件默认启用，启动时默认使用 AgX；项目配置可通过 `r.TonemapperSwithcer.Mode=0` 使用原生 Tonemapper。
 
 ```text
 r.TonemapperSwithcer.Mode 1   // Minimal AgX
@@ -31,7 +31,9 @@ r.TonemapperSwithcer.Mode=1
 
 插件使用当前版本的 Renderer 私有头文件来复用 `FViewInfo` 和参数结构，但不依赖新增引擎导出符号。升级引擎需要同步检查复制的代码。
 
-## 构建与验证
+已对照本地 UE 5.8.4 源码核对替换回调、Tonemap 参数与 Shader。Renderer 控制变量改为首次渲染时查找，避免全局静态初始化依赖跨模块注册顺序。
+
+## 构建
 
 Windows 源码引擎可在插件目录执行：
 
@@ -41,6 +43,6 @@ powershell -ExecutionPolicy Bypass -File .\BuildLocal.ps1
 
 脚本只编译此编辑器模块，并为本机引擎生成模块加载清单。常规项目／引擎构建会由 UBT 生成清单；不要把本机 `Binaries` 复制给不同构建的引擎。
 
-执行 `Tests/RunSmoke.ps1` 可自动构建并创建最小测试工程，在 DX12 / SM6 下运行验证。`Tests/render_smoke.py` 创建 HDR 自发光物体，以真实 GPU SceneCapture 检查模式切换、原生恢复、曝光、黑色输入、非整组 LUT 尺寸、compute / raster 输出和 HDR 回退。测试结果写入测试工程的 `Saved/TonemapperSwithcerSmoke.json`。测试工具依赖 PythonScriptPlugin 和 EditorScriptingUtilities，插件本身不依赖它们。
+从 5.8.3 迁移时不要沿用旧 `Binaries` 和 `Intermediate`。必须先完成新引擎下的编译，再生成匹配的模块清单；只修改旧 DLL 的 BuildId 不能解决二进制兼容性问题。如果引擎已有构建任务运行，请待其结束后再构建插件。
 
 参考实现来自 UE5-AgxTonemapper 的 `56b79b05`；本插件 Git 基线是远程 `5.8.3` 分支。来源和许可证见 `NOTICE.md`。
